@@ -1,12 +1,15 @@
 import { NextRequest, NextResponse } from 'next/server';
-import db from '@/lib/db';
+import { getDb } from '@/lib/db';
 import { MealCategory, NutritionResult } from '@/types';
+
+export const dynamic = 'force-dynamic';
 
 function todayDate(): string {
   return new Date().toISOString().split('T')[0];
 }
 
 export function GET() {
+  const db = getDb();
   const entries = db
     .prepare('SELECT * FROM food_log WHERE date = ? ORDER BY added_at ASC')
     .all(todayDate());
@@ -14,6 +17,7 @@ export function GET() {
 }
 
 export async function POST(req: NextRequest) {
+  const db = getDb();
   const body: { food: NutritionResult; meal_category: MealCategory } = await req.json();
   const { food, meal_category = 'Snack' } = body;
 
