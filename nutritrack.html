@@ -1,0 +1,537 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NutriTrack — Calorie & Macro Tracker</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Geist+Sans:wght@400;500;600;700&display=swap');
+    * { font-family: 'Geist Sans', system-ui, sans-serif; }
+    .tabular-nums { font-variant-numeric: tabular-nums; }
+    .transition-bar { transition: width 0.7s cubic-bezier(0.4, 0, 0.2, 1); }
+    input[type="file"] { display: none; }
+    .entry-row:hover .remove-btn { opacity: 1; }
+    .remove-btn { opacity: 0; transition: opacity 0.2s; }
+    .card-hover:hover { transform: translateY(-2px); box-shadow: 0 4px 12px rgba(0,0,0,0.08); }
+    .card-hover { transition: transform 0.2s, box-shadow 0.2s; }
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: #e2e8f0; border-radius: 9999px; }
+    .active\:scale-95:active { transform: scale(0.95); }
+    .tab-btn.active { background: white; box-shadow: 0 1px 3px rgba(0,0,0,0.1); }
+    .food-card { cursor: pointer; }
+    .food-card:hover { border-color: #10b981; }
+    #drop-zone.drag-over { border-color: #10b981; background: #f0fdf4; }
+  </style>
+</head>
+<body class="min-h-screen bg-slate-50">
+
+<div class="max-w-3xl mx-auto px-4 pt-8 pb-16 flex flex-col gap-6">
+
+  <!-- Header -->
+  <header class="flex items-center justify-between">
+    <div>
+      <h1 class="text-xl font-bold text-slate-900 tracking-tight">NutriTrack</h1>
+      <p class="text-xs text-slate-400 mt-0.5" id="today-date"></p>
+    </div>
+    <div class="text-right">
+      <p class="text-xs text-slate-400">Daily Goal</p>
+      <p class="text-sm font-semibold text-slate-700 tabular-nums">2000 kcal</p>
+    </div>
+  </header>
+
+  <!-- Macro Summary -->
+  <div class="bg-white rounded-2xl border border-slate-100 shadow-sm p-6 flex flex-col gap-5">
+    <!-- Calorie row -->
+    <div class="flex flex-col gap-2">
+      <div class="flex items-end justify-between">
+        <div class="flex items-end gap-1.5">
+          <span class="text-4xl font-bold text-slate-900 tabular-nums leading-none" id="cal-consumed">0</span>
+          <span class="text-slate-400 text-sm mb-0.5">/ 2000 kcal</span>
+        </div>
+        <span class="text-sm font-medium text-emerald-600" id="cal-status">2000 kcal left</span>
+      </div>
+      <div class="h-2.5 bg-slate-100 rounded-full overflow-hidden">
+        <div class="h-full rounded-full transition-bar bg-emerald-500" id="cal-bar" style="width:0%"></div>
+      </div>
+    </div>
+    <!-- Macro bars -->
+    <div class="grid grid-cols-3 gap-4 pt-1">
+      <!-- Protein -->
+      <div class="flex flex-col gap-1.5">
+        <div class="flex items-center justify-between">
+          <span class="text-xs text-slate-500">Protein</span>
+          <span class="text-xs font-semibold tabular-nums text-sky-600" id="macro-protein">0g</span>
+        </div>
+        <div class="h-1.5 bg-slate-100 rounded-full overflow-hidden">
+          <div class="h-full rounded-full transition-bar bg-sky-400" id="bar-protein" style="width:0%"></div>
+        </div>
+        <span class="text-xs text-slate-400">150g goal</span>
+      </div>
+      <!-- Carbs -->
+      <div class="flex flex-col gap-1.5">
+        <div class="flex items-center justify-between">
+          <span class="text-xs text-slate-500">Carbs</span>
+          <span class="text-xs font-semibold tabular-nums text-violet-600" id="macro-carbs">0g</span>
+        </div>
+        <div class="h-1.5 bg-slate-100 rounded-full overflow-hidden">
+          <div class="h-full rounded-full transition-bar bg-violet-400" id="bar-carbs" style="width:0%"></div>
+        </div>
+        <span class="text-xs text-slate-400">200g goal</span>
+      </div>
+      <!-- Fat -->
+      <div class="flex flex-col gap-1.5">
+        <div class="flex items-center justify-between">
+          <span class="text-xs text-slate-500">Fat</span>
+          <span class="text-xs font-semibold tabular-nums text-amber-600" id="macro-fat">0g</span>
+        </div>
+        <div class="h-1.5 bg-slate-100 rounded-full overflow-hidden">
+          <div class="h-full rounded-full transition-bar bg-amber-400" id="bar-fat" style="width:0%"></div>
+        </div>
+        <span class="text-xs text-slate-400">65g goal</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Add Food -->
+  <section class="flex flex-col gap-3">
+    <h2 class="text-xs font-semibold uppercase tracking-widest text-slate-400">Add Food</h2>
+
+    <!-- Meal category selector -->
+    <div class="flex gap-2 flex-wrap">
+      <button onclick="setCategory('Breakfast')" data-cat="Breakfast"
+        class="cat-btn px-3 py-1.5 rounded-full text-xs font-semibold border transition-all duration-200 border-amber-200 text-amber-700 bg-amber-50 hover:bg-amber-100">
+        ☀️ Breakfast
+      </button>
+      <button onclick="setCategory('Lunch')" data-cat="Lunch"
+        class="cat-btn px-3 py-1.5 rounded-full text-xs font-semibold border transition-all duration-200 border-slate-200 text-slate-500 bg-white hover:bg-slate-50">
+        🥗 Lunch
+      </button>
+      <button onclick="setCategory('Dinner')" data-cat="Dinner"
+        class="cat-btn px-3 py-1.5 rounded-full text-xs font-semibold border transition-all duration-200 border-slate-200 text-slate-500 bg-white hover:bg-slate-50">
+        🌙 Dinner
+      </button>
+      <button onclick="setCategory('Snack')" data-cat="Snack"
+        class="cat-btn px-3 py-1.5 rounded-full text-xs font-semibold border transition-all duration-200 border-slate-200 text-slate-500 bg-white hover:bg-slate-50">
+        🍎 Snack
+      </button>
+    </div>
+
+    <!-- Tab switcher -->
+    <div class="bg-white rounded-2xl border border-slate-100 shadow-sm overflow-hidden">
+      <div class="bg-slate-50 p-1 flex gap-1 rounded-t-2xl border-b border-slate-100">
+        <button onclick="switchTab('quick')" data-tab="quick"
+          class="tab-btn active flex-1 py-1.5 px-3 rounded-xl text-xs font-semibold text-slate-700 transition-all duration-200">
+          Quick Add
+        </button>
+        <button onclick="switchTab('describe')" data-tab="describe"
+          class="tab-btn flex-1 py-1.5 px-3 rounded-xl text-xs font-semibold text-slate-500 hover:text-slate-700 transition-all duration-200">
+          Describe Meal
+        </button>
+        <button onclick="switchTab('photo')" data-tab="photo"
+          class="tab-btn flex-1 py-1.5 px-3 rounded-xl text-xs font-semibold text-slate-500 hover:text-slate-700 transition-all duration-200">
+          Upload Photo
+        </button>
+      </div>
+
+      <!-- Quick Add tab -->
+      <div id="tab-quick" class="p-4 flex flex-col gap-3">
+        <!-- Search -->
+        <div class="relative">
+          <svg class="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/>
+          </svg>
+          <input id="food-search" type="text" placeholder="Search foods…"
+            oninput="renderFoodGrid()"
+            class="w-full pl-9 pr-4 py-2 text-sm border border-slate-200 rounded-xl bg-slate-50 focus:outline-none focus:ring-2 focus:ring-emerald-400 focus:border-transparent placeholder:text-slate-400"/>
+        </div>
+        <!-- Food grid -->
+        <div id="food-grid" class="grid grid-cols-2 sm:grid-cols-3 gap-2 max-h-72 overflow-y-auto pr-1"></div>
+      </div>
+
+      <!-- Describe Meal tab -->
+      <div id="tab-describe" class="p-4 flex flex-col gap-3 hidden">
+        <div class="flex flex-col gap-2">
+          <label class="text-xs text-slate-500">Describe what you ate and I'll estimate the nutrition</label>
+          <textarea id="ai-text-input" rows="3" placeholder="e.g. 200g grilled chicken with a cup of brown rice and some broccoli…"
+            class="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl bg-slate-50 focus:outline-none focus:ring-2 focus:ring-emerald-400 focus:border-transparent resize-none placeholder:text-slate-400"></textarea>
+        </div>
+        <button onclick="handleAiText()" id="ai-text-btn"
+          class="flex items-center justify-center gap-2 w-full py-2 bg-emerald-500 hover:bg-emerald-600 text-white text-sm font-semibold rounded-xl transition-all duration-200 active:scale-95">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.362.362a1 1 0 01-.707.293H7.05a1 1 0 01-.707-.293l-.362-.362z"/>
+          </svg>
+          Analyze with AI
+        </button>
+        <div id="ai-text-result" class="hidden flex flex-col gap-2"></div>
+        <p class="text-xs text-slate-400 text-center">AI analysis requires the Next.js app to be running</p>
+      </div>
+
+      <!-- Upload Photo tab -->
+      <div id="tab-photo" class="p-4 flex flex-col gap-3 hidden">
+        <div id="drop-zone" onclick="document.getElementById('photo-input').click()"
+          ondragover="event.preventDefault(); this.classList.add('drag-over')"
+          ondragleave="this.classList.remove('drag-over')"
+          ondrop="handleDrop(event)"
+          class="border-2 border-dashed border-slate-200 rounded-xl p-8 flex flex-col items-center gap-3 cursor-pointer transition-all duration-200 hover:border-emerald-300 hover:bg-slate-50">
+          <div id="drop-preview" class="hidden">
+            <img id="drop-img" class="max-h-32 rounded-lg object-contain" />
+          </div>
+          <div id="drop-placeholder" class="flex flex-col items-center gap-2">
+            <svg class="w-10 h-10 text-slate-300" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"/>
+            </svg>
+            <p class="text-sm text-slate-500 font-medium">Drop a photo or click to upload</p>
+            <p class="text-xs text-slate-400">JPG, PNG, WEBP supported</p>
+          </div>
+          <input type="file" id="photo-input" accept="image/*" onchange="handlePhotoSelect(event)" />
+        </div>
+        <button onclick="handleAiImage()" id="ai-image-btn" class="hidden flex items-center justify-center gap-2 w-full py-2 bg-emerald-500 hover:bg-emerald-600 text-white text-sm font-semibold rounded-xl transition-all duration-200 active:scale-95">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.362.362a1 1 0 01-.707.293H7.05a1 1 0 01-.707-.293l-.362-.362z"/>
+          </svg>
+          Analyze Photo
+        </button>
+        <div id="ai-image-result" class="hidden flex flex-col gap-2"></div>
+        <p class="text-xs text-slate-400 text-center">AI analysis requires the Next.js app to be running</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- Daily Log -->
+  <section class="flex flex-col gap-4" id="log-section">
+    <h2 class="text-xs font-semibold uppercase tracking-widest text-slate-400">
+      Today's Log <span class="ml-2 font-normal normal-case tracking-normal text-slate-300" id="log-count"></span>
+    </h2>
+    <div id="log-container"></div>
+  </section>
+
+</div>
+
+<script>
+const DAILY_GOAL = 2000;
+const MACRO_GOALS = { protein: 150, carbs: 200, fat: 65 };
+
+const FOODS = [
+  { id: 'chicken-breast',  name: 'Chicken Breast',     calories: 165, protein: 31,  carbs: 0,   fat: 3.6, servingSize: '100g' },
+  { id: 'brown-rice',      name: 'Brown Rice',          calories: 216, protein: 5,   carbs: 45,  fat: 1.8, servingSize: '1 cup cooked' },
+  { id: 'white-rice',      name: 'White Rice',          calories: 206, protein: 4.3, carbs: 45,  fat: 0.4, servingSize: '1 cup cooked' },
+  { id: 'egg',             name: 'Egg',                 calories: 72,  protein: 6,   carbs: 0.4, fat: 5,   servingSize: '1 large' },
+  { id: 'banana',          name: 'Banana',              calories: 89,  protein: 1.1, carbs: 23,  fat: 0.3, servingSize: '1 medium' },
+  { id: 'apple',           name: 'Apple',               calories: 52,  protein: 0.3, carbs: 14,  fat: 0.2, servingSize: '100g' },
+  { id: 'oats',            name: 'Oats',                calories: 389, protein: 17,  carbs: 66,  fat: 7,   servingSize: '100g dry' },
+  { id: 'greek-yogurt',    name: 'Greek Yogurt',        calories: 59,  protein: 10,  carbs: 3.6, fat: 0.4, servingSize: '100g' },
+  { id: 'salmon',          name: 'Salmon',              calories: 208, protein: 20,  carbs: 0,   fat: 13,  servingSize: '100g' },
+  { id: 'broccoli',        name: 'Broccoli',            calories: 34,  protein: 2.8, carbs: 7,   fat: 0.4, servingSize: '100g' },
+  { id: 'sweet-potato',    name: 'Sweet Potato',        calories: 86,  protein: 1.6, carbs: 20,  fat: 0.1, servingSize: '100g' },
+  { id: 'almonds',         name: 'Almonds',             calories: 164, protein: 6,   carbs: 6,   fat: 14,  servingSize: '28g (1 oz)' },
+  { id: 'avocado',         name: 'Avocado',             calories: 160, protein: 2,   carbs: 9,   fat: 15,  servingSize: '100g' },
+  { id: 'whole-milk',      name: 'Whole Milk',          calories: 61,  protein: 3.2, carbs: 4.8, fat: 3.3, servingSize: '100ml' },
+  { id: 'cheddar-cheese',  name: 'Cheddar Cheese',      calories: 113, protein: 7,   carbs: 0.4, fat: 9.3, servingSize: '28g (1 oz)' },
+  { id: 'ground-beef',     name: 'Ground Beef (lean)',  calories: 215, protein: 26,  carbs: 0,   fat: 12,  servingSize: '100g' },
+  { id: 'tuna',            name: 'Tuna (canned)',       calories: 116, protein: 26,  carbs: 0,   fat: 1,   servingSize: '100g' },
+  { id: 'pasta',           name: 'Pasta',               calories: 131, protein: 5,   carbs: 25,  fat: 1.1, servingSize: '100g cooked' },
+  { id: 'wheat-bread',     name: 'Whole Wheat Bread',   calories: 69,  protein: 3.6, carbs: 12,  fat: 1,   servingSize: '1 slice (28g)' },
+  { id: 'orange',          name: 'Orange',              calories: 47,  protein: 0.9, carbs: 12,  fat: 0.1, servingSize: '100g' },
+  { id: 'blueberries',     name: 'Blueberries',         calories: 57,  protein: 0.7, carbs: 14,  fat: 0.3, servingSize: '100g' },
+  { id: 'cottage-cheese',  name: 'Cottage Cheese',      calories: 98,  protein: 11,  carbs: 3.4, fat: 4.3, servingSize: '100g' },
+  { id: 'spinach',         name: 'Spinach',             calories: 23,  protein: 2.9, carbs: 3.6, fat: 0.4, servingSize: '100g' },
+  { id: 'olive-oil',       name: 'Olive Oil',           calories: 124, protein: 0,   carbs: 0,   fat: 14,  servingSize: '1 tbsp (14g)' },
+  { id: 'peanut-butter',   name: 'Peanut Butter',       calories: 188, protein: 8,   carbs: 6,   fat: 16,  servingSize: '2 tbsp (32g)' },
+  { id: 'protein-powder',  name: 'Whey Protein',        calories: 120, protein: 25,  carbs: 3,   fat: 1.5, servingSize: '1 scoop (30g)' },
+  { id: 'lentils',         name: 'Lentils',             calories: 116, protein: 9,   carbs: 20,  fat: 0.4, servingSize: '100g cooked' },
+];
+
+const MEAL_ORDER = ['Breakfast', 'Lunch', 'Dinner', 'Snack'];
+const CATEGORY_META = {
+  Breakfast: { icon: '☀️', color: 'text-amber-700',   bg: 'bg-amber-50',   border: 'border-amber-100'   },
+  Lunch:     { icon: '🥗', color: 'text-sky-700',     bg: 'bg-sky-50',     border: 'border-sky-100'     },
+  Dinner:    { icon: '🌙', color: 'text-violet-700',  bg: 'bg-violet-50',  border: 'border-violet-100'  },
+  Snack:     { icon: '🍎', color: 'text-emerald-700', bg: 'bg-emerald-50', border: 'border-emerald-100' },
+};
+const CAT_ACTIVE = {
+  Breakfast: 'border-amber-300 text-amber-700 bg-amber-50',
+  Lunch:     'border-sky-300 text-sky-700 bg-sky-50',
+  Dinner:    'border-violet-300 text-violet-700 bg-violet-50',
+  Snack:     'border-emerald-300 text-emerald-700 bg-emerald-50',
+};
+
+// State
+let entries = [];
+let selectedCategory = guessCurrentMeal();
+let nextId = 1;
+const TODAY_KEY = 'nutritrack_' + new Date().toISOString().slice(0, 10);
+
+function guessCurrentMeal() {
+  const h = new Date().getHours();
+  if (h < 11) return 'Breakfast';
+  if (h < 15) return 'Lunch';
+  if (h < 20) return 'Dinner';
+  return 'Snack';
+}
+
+// Persistence
+function saveToStorage() {
+  localStorage.setItem(TODAY_KEY, JSON.stringify({ entries, nextId }));
+}
+function loadFromStorage() {
+  const raw = localStorage.getItem(TODAY_KEY);
+  if (raw) {
+    const data = JSON.parse(raw);
+    entries = data.entries || [];
+    nextId = data.nextId || 1;
+  }
+}
+
+// Date header
+function renderDate() {
+  document.getElementById('today-date').textContent = new Date().toLocaleDateString('en-US', {
+    weekday: 'long', month: 'long', day: 'numeric'
+  });
+}
+
+// Summary
+function updateSummary() {
+  const totals = entries.reduce((acc, e) => ({
+    calories: acc.calories + e.calories,
+    protein:  acc.protein  + e.protein,
+    carbs:    acc.carbs    + e.carbs,
+    fat:      acc.fat      + e.fat,
+  }), { calories: 0, protein: 0, carbs: 0, fat: 0 });
+
+  const calConsumed = Math.round(totals.calories);
+  const calPct = Math.min((calConsumed / DAILY_GOAL) * 100, 100);
+  const isOver = calConsumed > DAILY_GOAL;
+
+  document.getElementById('cal-consumed').textContent = calConsumed;
+  document.getElementById('cal-status').textContent = isOver
+    ? `${calConsumed - DAILY_GOAL} kcal over`
+    : `${Math.max(DAILY_GOAL - calConsumed, 0)} kcal left`;
+  document.getElementById('cal-status').className = `text-sm font-medium ${isOver ? 'text-red-500' : 'text-emerald-600'}`;
+
+  const barColor = calPct < 70 ? 'bg-emerald-500' : calPct < 90 ? 'bg-amber-400' : 'bg-red-500';
+  const calBar = document.getElementById('cal-bar');
+  calBar.style.width = calPct + '%';
+  calBar.className = `h-full rounded-full transition-bar ${barColor}`;
+
+  const r = n => Math.round(n * 10) / 10;
+  document.getElementById('macro-protein').textContent = r(totals.protein) + 'g';
+  document.getElementById('macro-carbs').textContent   = r(totals.carbs)   + 'g';
+  document.getElementById('macro-fat').textContent     = r(totals.fat)     + 'g';
+
+  document.getElementById('bar-protein').style.width = Math.min((totals.protein / MACRO_GOALS.protein) * 100, 100) + '%';
+  document.getElementById('bar-carbs').style.width   = Math.min((totals.carbs   / MACRO_GOALS.carbs)   * 100, 100) + '%';
+  document.getElementById('bar-fat').style.width     = Math.min((totals.fat     / MACRO_GOALS.fat)     * 100, 100) + '%';
+}
+
+// Category selector
+function setCategory(cat) {
+  selectedCategory = cat;
+  document.querySelectorAll('.cat-btn').forEach(btn => {
+    const c = btn.dataset.cat;
+    if (c === cat) {
+      btn.className = `cat-btn px-3 py-1.5 rounded-full text-xs font-semibold border transition-all duration-200 ${CAT_ACTIVE[c]}`;
+    } else {
+      btn.className = 'cat-btn px-3 py-1.5 rounded-full text-xs font-semibold border transition-all duration-200 border-slate-200 text-slate-500 bg-white hover:bg-slate-50';
+    }
+  });
+}
+
+// Tab switcher
+function switchTab(tab) {
+  ['quick', 'describe', 'photo'].forEach(t => {
+    document.getElementById('tab-' + t).classList.toggle('hidden', t !== tab);
+  });
+  document.querySelectorAll('.tab-btn').forEach(btn => {
+    const isActive = btn.dataset.tab === tab;
+    btn.classList.toggle('active', isActive);
+    btn.classList.toggle('text-slate-700', isActive);
+    btn.classList.toggle('text-slate-500', !isActive);
+  });
+}
+
+// Food grid
+function renderFoodGrid() {
+  const q = document.getElementById('food-search').value.toLowerCase();
+  const filtered = FOODS.filter(f => f.name.toLowerCase().includes(q));
+  const grid = document.getElementById('food-grid');
+
+  if (filtered.length === 0) {
+    grid.innerHTML = '<p class="col-span-full text-center text-sm text-slate-400 py-6">No foods found</p>';
+    return;
+  }
+
+  grid.innerHTML = filtered.map(f => `
+    <div class="food-card card-hover bg-white border border-slate-100 rounded-xl p-3 flex flex-col gap-2 transition-all duration-200"
+         onclick="addPresetFood('${f.id}')">
+      <div class="flex items-start justify-between gap-1">
+        <p class="text-xs font-semibold text-slate-800 leading-tight">${f.name}</p>
+        <span class="text-xs font-bold text-emerald-600 tabular-nums whitespace-nowrap">${f.calories}</span>
+      </div>
+      <p class="text-[10px] text-slate-400 leading-tight">${f.servingSize}</p>
+      <div class="grid grid-cols-3 gap-1 text-[10px] tabular-nums border-t border-slate-50 pt-2">
+        <span class="text-sky-600 font-medium">P ${f.protein}g</span>
+        <span class="text-violet-600 font-medium text-center">C ${f.carbs}g</span>
+        <span class="text-amber-600 font-medium text-right">F ${f.fat}g</span>
+      </div>
+    </div>
+  `).join('');
+}
+
+function addPresetFood(id) {
+  const food = FOODS.find(f => f.id === id);
+  if (!food) return;
+  addEntry({
+    name: food.name,
+    calories: food.calories,
+    protein: food.protein,
+    carbs: food.carbs,
+    fat: food.fat,
+    servingSize: food.servingSize,
+  });
+}
+
+function addEntry(food) {
+  const entry = {
+    id: nextId++,
+    meal_category: selectedCategory,
+    logged_at: new Date().toISOString(),
+    ...food,
+  };
+  entries.push(entry);
+  saveToStorage();
+  updateSummary();
+  renderLog();
+}
+
+function removeEntry(id) {
+  entries = entries.filter(e => e.id !== id);
+  saveToStorage();
+  updateSummary();
+  renderLog();
+}
+
+// Daily log
+function renderLog() {
+  const container = document.getElementById('log-container');
+  const count = document.getElementById('log-count');
+
+  count.textContent = entries.length > 0 ? `${entries.length} ${entries.length === 1 ? 'item' : 'items'}` : '';
+
+  if (entries.length === 0) {
+    container.innerHTML = `
+      <div class="bg-white rounded-2xl border border-slate-100 p-12 flex flex-col items-center text-center">
+        <div class="text-5xl mb-3 opacity-60">🍽️</div>
+        <p class="text-sm font-medium text-slate-500">No meals logged yet</p>
+        <p class="text-xs text-slate-400 mt-1">Use the form above to log your first meal today</p>
+      </div>`;
+    return;
+  }
+
+  const grouped = {};
+  MEAL_ORDER.forEach(cat => { grouped[cat] = entries.filter(e => e.meal_category === cat); });
+
+  container.innerHTML = MEAL_ORDER.map(cat => {
+    const group = grouped[cat];
+    if (group.length === 0) return '';
+    const meta = CATEGORY_META[cat];
+    const groupCals = Math.round(group.reduce((s, e) => s + e.calories, 0));
+    const r = n => Math.round(n * 10) / 10;
+
+    return `
+      <div class="bg-white rounded-2xl border border-slate-100 shadow-sm overflow-hidden mb-3">
+        <div class="${meta.bg} ${meta.border} border-b px-5 py-3 flex items-center justify-between">
+          <div class="flex items-center gap-2">
+            <span class="text-base leading-none">${meta.icon}</span>
+            <span class="text-sm font-semibold ${meta.color}">${cat}</span>
+            <span class="text-xs ${meta.color} opacity-60">· ${group.length} ${group.length === 1 ? 'item' : 'items'}</span>
+          </div>
+          <span class="text-xs font-semibold text-slate-600 tabular-nums">${groupCals} kcal</span>
+        </div>
+        <div class="divide-y divide-slate-50">
+          ${group.map(entry => `
+            <div class="entry-row group px-5 py-3 flex items-center justify-between hover:bg-slate-50 transition-colors duration-150">
+              <div class="flex flex-col gap-0.5 min-w-0">
+                <span class="text-sm font-medium text-slate-800 truncate">${entry.name}</span>
+                <span class="text-xs text-slate-400">${entry.servingSize || ''}</span>
+              </div>
+              <div class="flex items-center gap-4 ml-4 shrink-0">
+                <div class="grid grid-cols-3 gap-3 text-xs tabular-nums hidden sm:grid">
+                  <span class="text-sky-600">P ${r(entry.protein)}g</span>
+                  <span class="text-violet-600 text-center">C ${r(entry.carbs)}g</span>
+                  <span class="text-amber-600 text-right">F ${r(entry.fat)}g</span>
+                </div>
+                <span class="text-sm font-semibold text-slate-700 tabular-nums">${Math.round(entry.calories)} kcal</span>
+                <button onclick="removeEntry(${entry.id})"
+                  class="remove-btn w-6 h-6 flex items-center justify-center rounded-full hover:bg-red-50 text-slate-300 hover:text-red-400 transition-all duration-200">
+                  <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
+                  </svg>
+                </button>
+              </div>
+            </div>
+          `).join('')}
+        </div>
+      </div>`;
+  }).join('');
+}
+
+// AI placeholders (require running Next.js backend)
+function handleAiText() {
+  const input = document.getElementById('ai-text-input');
+  const result = document.getElementById('ai-text-result');
+  if (!input.value.trim()) return;
+  result.classList.remove('hidden');
+  result.innerHTML = `<div class="text-xs text-slate-400 text-center py-3 border border-slate-100 rounded-xl bg-slate-50">
+    AI analysis requires the Next.js app (<code>npm run dev</code>) to be running.
+  </div>`;
+}
+
+// Photo upload
+let selectedPhotoFile = null;
+
+function handlePhotoSelect(event) {
+  const file = event.target.files[0];
+  if (!file) return;
+  showPhotoPreview(file);
+}
+
+function handleDrop(event) {
+  event.preventDefault();
+  document.getElementById('drop-zone').classList.remove('drag-over');
+  const file = event.dataTransfer.files[0];
+  if (file && file.type.startsWith('image/')) showPhotoPreview(file);
+}
+
+function showPhotoPreview(file) {
+  selectedPhotoFile = file;
+  const reader = new FileReader();
+  reader.onload = e => {
+    document.getElementById('drop-img').src = e.target.result;
+    document.getElementById('drop-preview').classList.remove('hidden');
+    document.getElementById('drop-placeholder').classList.add('hidden');
+    document.getElementById('ai-image-btn').classList.remove('hidden');
+    document.getElementById('ai-image-btn').classList.add('flex');
+  };
+  reader.readAsDataURL(file);
+}
+
+function handleAiImage() {
+  const result = document.getElementById('ai-image-result');
+  result.classList.remove('hidden');
+  result.innerHTML = `<div class="text-xs text-slate-400 text-center py-3 border border-slate-100 rounded-xl bg-slate-50">
+    AI photo analysis requires the Next.js app (<code>npm run dev</code>) to be running.
+  </div>`;
+}
+
+// Init
+loadFromStorage();
+renderDate();
+setCategory(selectedCategory);
+renderFoodGrid();
+updateSummary();
+renderLog();
+</script>
+</body>
+</html>
